@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de Corrida</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--navy:#10213b;--blue:#1769e0;--green:#0aa86b;--ink:#18263b;--muted:#6b7890;--line:#e5ebf3;--bg:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.top{background:linear-gradient(125deg,#10213b,#173f70);color:#fff;padding:22px 18px 28px;box-shadow:0 5px 20px #10213b24}
+.brand{max-width:720px;margin:auto;display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:15px;background:#ffffff1b;display:grid;place-items:center;font-size:27px;border:1px solid #ffffff2b}
+.brand h1{font-size:25px;letter-spacing:2px;margin:0;font-weight:900}.brand p{margin:3px 0 0;color:#c7d8ef;font-size:10px;letter-spacing:2px;font-weight:800}
+main{max-width:720px;margin:-12px auto 0;padding:0 16px 24px;position:relative}.intro{font-size:14px;color:var(--muted);margin:22px 4px 14px;line-height:1.5}
+.card{background:#fff;padding:19px;border:1px solid #e9eef5;border-radius:20px;box-shadow:0 8px 26px #1b35510b;margin-bottom:14px}
+.section-title{font-size:16px;font-weight:850;margin:0 0 15px;color:var(--navy)}
+label{display:block;font-size:11px;letter-spacing:.8px;font-weight:850;color:#607089;margin:0 0 7px}
+input{width:100%;padding:14px 13px;border:1px solid #dce4ef;border-radius:12px;font-size:15px;color:var(--ink);background:#fbfcfe;outline:none}input:focus{border-color:#6da4f1;box-shadow:0 0 0 3px #1769e014;background:#fff}
+.field{margin-bottom:15px}.suggestions{position:relative}.suggestions ul{position:absolute;z-index:1000;list-style:none;padding:0;margin:3px 0 0;width:100%;max-height:210px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 24px #10213b18}.suggestions li{padding:12px;border-bottom:1px solid #eef1f6;cursor:pointer;font-size:13px;line-height:1.4}.suggestions li:last-child{border-bottom:0}.suggestions li:hover{background:#f2f7ff}
+button{border:0;border-radius:13px;padding:14px 16px;font-weight:800;font-size:14px;cursor:pointer;background:var(--blue);color:white;margin:8px 6px 0 0;transition:transform .15s,opacity .15s}button:active{transform:scale(.985)}button:disabled{opacity:.42;cursor:not-allowed}
+button.secondary{background:#edf4ff;color:#1857a8;border:1px solid #d8e7fb}.primary{width:100%;background:linear-gradient(110deg,#12b879,#07945e);font-size:16px;padding:16px;box-shadow:0 8px 18px #0aa86b2b}
+#map{height:320px;border-radius:15px;margin-top:12px;border:1px solid #e4eaf2;z-index:1}.map-label{display:flex;justify-content:space-between;align-items:center;font-weight:850;color:var(--navy);font-size:14px}.map-label span{font-size:11px;color:var(--muted);font-weight:600}
+.result{font-size:15px;line-height:2;color:#56647a}.result strong{color:var(--ink)}.price{display:block;font-size:36px;line-height:1.2;font-weight:900;color:#078b59;margin-top:9px;letter-spacing:-1px}
+.small{font-size:11px;color:#8490a3;line-height:1.5}.status{margin-top:12px;color:#53647d;min-height:20px;font-size:13px;text-align:center}.hint{font-size:11px;color:#8390a3;margin:10px 2px 0;line-height:1.5}.foot{text-align:center;color:#8b97a8;font-size:11px;padding:8px 0 2px}
+.actions{display:flex;flex-wrap:wrap;gap:6px}.actions button{flex:1;min-width:120px;margin:8px 0 0}
+@media(max-width:430px){main{padding-left:12px;padding-right:12px}.card{padding:16px;border-radius:17px}#map{height:285px}.price{font-size:32px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><div class="logo" aria-hidden="true">🚘</div><div><h1>RODAR</h1><p>MOBILIDADE URBANA</p></div></div></header>
+<main>
+ <p class="intro">Informe os endereços, confira o trajeto no mapa e veja o valor estimado da sua corrida.</p>
+ <section class="card">
+  <h2 class="section-title">Solicitar corrida</h2>
+  <label for="origin">LOCAL DE PARTIDA</label>
+  <div class="suggestions field"><input id="origin" autocomplete="off" placeholder="Digite o endereço de partida"><div id="originSuggestions"></div></div>
+  <button class="secondary" id="gps" type="button">◎ &nbsp; Usar minha localização atual</button>
+  <div class="field" style="margin-top:18px">
+   <label for="destination">DESTINO</label>
+   <div class="suggestions"><input id="destination" autocomplete="off" placeholder="Digite para onde deseja ir"><div id="destinationSuggestions"></div></div>
+  </div>
+  <button class="primary" id="calculate" type="button">CALCULAR CORRIDA</button>
+  <div class="status" id="status" role="status" aria-live="polite">Preencha partida e destino para calcular a corrida.</div>
+ </section>
+ <section class="card">
+  <div class="map-label">Mapa do trajeto <span>Belém e região</span></div>
+  <div id="map" role="application" aria-label="Mapa interativo"></div>
+  <p class="hint">Confira o caminho no mapa. A localização atual depende da permissão de GPS do aparelho.</p>
+ </section>
+ <section class="card">
+  <h2 class="section-title">Resumo da corrida</h2>
+  <div class="result">
+   <div>Distância pela estrada: <strong id="distance">—</strong></div>
+   <div>Tarifa fixa: <strong>R$ 2,00</strong></div>
+   <div>Valor por quilômetro: <strong>R$ 1,50</strong></div>
+   <div class="price" id="total">R$ —</div>
+  </div>
+  <div class="actions">
+   <button id="share" disabled>Compartilhar</button>
+   <button id="whatsapp" disabled>WhatsApp</button>
+   <button id="telegram" disabled>Telegram</button>
+  </div>
+  <p class="small">O compartilhamento inclui os endereços, a distância, o valor calculado e um link para abrir a rota no Google Maps.</p>
+ </section>
+ <p class="foot">RODAR • Conectando você ao seu destino</p>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const map=L.map('map').setView([-1.4558,-48.4902],12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+let routeLayer=null, markers=[], originPoint=null, destinationPoint=null, resultText='';
+function setStatus(t){$('status').textContent=t}
+function clearSuggestions(id){$(id).innerHTML=''}
+function attachAutocomplete(inputId,boxId){
+ const input=$(inputId), box=$(boxId);let timer;
+ input.addEventListener('input',()=>{
+  clearTimeout(timer);const q=input.value.trim();box.innerHTML='';
+  if(q.length<3)return;
+  timer=setTimeout(async()=>{
+   try{
+    const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=br&q='+encodeURIComponent(q);
+    const res=await fetch(url,{headers:{'Accept-Language':'pt-BR'}});const data=await res.json();
+    if(input.value.trim()!==q)return;
+    const ul=document.createElement('ul');
+    data.forEach(item=>{
+     const li=document.createElement('li');li.textContent=item.display_name;
+     li.addEventListener('click',()=>{
+      input.value=item.display_name;input.dataset.lat=item.lat;input.dataset.lon=item.lon;box.innerHTML='';
+      if(inputId==='origin')originPoint={lat:+item.lat,lon:+item.lon,label:item.display_name};
+      else destinationPoint={lat:+item.lat,lon:+item.lon,label:item.display_name};
+     });ul.appendChild(li);
+    });
+    if(data.length)box.appendChild(ul);
+   }catch(e){box.innerHTML='';}
+  },500);
+ });
+ input.addEventListener('change',()=>{if(!input.value.trim()){delete input.dataset.lat;delete input.dataset.lon;}});
+}
+attachAutocomplete('origin','originSuggestions');
+attachAutocomplete('destination','destinationSuggestions');
+async function geocode(text){
+ const res=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q='+encodeURIComponent(text),{headers:{'Accept-Language':'pt-BR'}});
+ const data=await res.json();if(!data.length)throw new Error('Não encontrei esse endereço. Escolha uma sugestão da lista ou tente detalhar.');
+ return {lat:+data[0].lat,lon:+data[0].lon,label:data[0].display_name};
+}
+$('gps').addEventListener('click',()=>{
+ if(!navigator.geolocation){setStatus('Este navegador não oferece geolocalização.');return;}
+ setStatus('Obtendo sua localização...');
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  try{
+   const lat=pos.coords.latitude,lon=pos.coords.longitude;
+   const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`,{headers:{'Accept-Language':'pt-BR'}});
+   const d=await r.json();const label=d.display_name||`${lat}, ${lon}`;
+   $('origin').value=label;$('origin').dataset.lat=lat;$('origin').dataset.lon=lon;
+   originPoint={lat,lon,label};setStatus('Localização atual preenchida.');
+   map.setView([lat,lon],15);
+  }catch(e){setStatus('Localização obtida, mas não foi possível converter em endereço.');}
+ },err=>setStatus('Não foi possível obter GPS. Confira a permissão de localização e tente novamente.'),{enableHighAccuracy:true,timeout:15000});
+});
+function money(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function enableShare(on){['share','whatsapp','telegram'].forEach(id=>$(id).disabled=!on);}
+$('calculate').addEventListener('click',async()=>{
+ enableShare(false);setStatus('Calculando rota...');
+ try{
+  const a=originPoint&&$('origin').value===originPoint.label?originPoint:($('origin').dataset.lat?{lat:+$('origin').dataset.lat,lon:+$('origin').dataset.lon,label:$('origin').value}:await geocode($('origin').value));
+  const b=destinationPoint&&$('destination').value===destinationPoint.label?destinationPoint:($('destination').dataset.lat?{lat:+$('destination').dataset.lat,lon:+$('destination').dataset.lon,label:$('destination').value}:await geocode($('destination').value));
+  originPoint=a;destinationPoint=b;
+  const url=`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`;
+  const res=await fetch(url);const data=await res.json();
+  if(data.code!=='Ok'||!data.routes.length)throw new Error('Não foi possível calcular uma rota de carro entre esses endereços.');
+  const km=data.routes[0].distance/1000, total=2+km*1.5;
+  $('distance').textContent=km.toFixed(2).replace('.',',')+' km';$('total').textContent=money(total);
+  if(routeLayer)map.removeLayer(routeLayer);markers.forEach(m=>map.removeLayer(m));markers=[];
+  routeLayer=L.geoJSON(data.routes[0].geometry,{style:{color:'#1459c7',weight:5}}).addTo(map);
+  markers.push(L.marker([a.lat,a.lon]).addTo(map).bindPopup('Partida'),L.marker([b.lat,b.lon]).addTo(map).bindPopup('Destino'));
+  map.fitBounds(routeLayer.getBounds(),{padding:[25,25]});
+  const mapsUrl='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(a.label)+'&destination='+encodeURIComponent(b.label)+'&travelmode=driving';
+  resultText=`RESULTADO DA CORRIDA\nPartida: ${a.label}\nDestino: ${b.label}\nDistância pela estrada: ${km.toFixed(2).replace('.',',')} km\nTarifa fixa: R$ 2,00\nTarifa por km: R$ 1,50\nVALOR TOTAL: ${money(total)}\nRota no Google Maps: ${mapsUrl}`;
+  enableShare(true);setStatus('Cálculo concluído.');
+ }catch(e){setStatus(e.message||'Ocorreu um erro. Verifique os endereços e a internet.');}
+});
+$('share').addEventListener('click',async()=>{
+ if(navigator.share){try{await navigator.share({title:'Resultado da corrida',text:resultText});}catch(e){}}
+ else{try{await navigator.clipboard.writeText(resultText);setStatus('Resultado copiado para compartilhar.');}catch(e){setStatus('Seu navegador não oferece compartilhamento neste endereço.');}}
+});
+$('whatsapp').addEventListener('click',()=>window.open('https://wa.me/?text='+encodeURIComponent(resultText),'_blank'));
+$('telegram').addEventListener('click',()=>window.open('https://t.me/share/url?url='+encodeURIComponent('https://www.google.com/maps')+'&text='+encodeURIComponent(resultText),'_blank'));
+</script>
+</body>
+</html>
